@@ -1,4 +1,7 @@
 node_modules/
 dist/
 .env*
+!.env.example
+server/data/*.json
+server/data/outage-pdfs/
 .DS_Store

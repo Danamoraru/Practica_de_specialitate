@@ -13,8 +13,9 @@ export default function AnnouncementsPage() {
 
   return <main className="page-main"><div className="container announcements-page">
     <nav className="breadcrumbs" aria-label="Navigare"><Link to="/">Acasă</Link><i className="fa-solid fa-angle-right"/><span>Anunțuri</span></nav>
-    <header className="page-heading"><span className="eyebrow blue">Noutăți și informări</span><h1>Anunțuri</h1><p>Informări utile pentru consumatori și comunitățile din nordul țării.</p></header>
+    <header className="page-heading announcements-heading"><span className="eyebrow blue">Noutăți și informări</span><h1>Anunțuri</h1><p>Informări utile pentru consumatori și comunitățile din nordul țării.</p></header>
     {error && <p className="inline-error">{error}</p>}
+    <div className="announcements-intro"><span><i className="fa-regular fa-newspaper"/> {news.length} anunțuri</span><p>Selectează un articol pentru a vedea toate detaliile.</p></div>
     <div className="announcements-list">{[...news].sort((a, b) => b.date.localeCompare(a.date)).map(item => <Link className="announcement-card" to={`/anunturi/${item.id}`} key={item.id} aria-label={`Deschide anunțul: ${item.title}`}>
       {item.image && <div className="announcement-image-frame"><img className="announcement-image" src={item.image} alt="" loading="lazy"/></div>}
       <div className="announcement-meta"><span className="news-category">{item.category}</span><time>{formatDate(item.date)}</time></div>
