@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { getDistricts } from '../services/api.js';
 
 const subscriptionUrl = 'https://rednord.md/receptionarea-prin-email-a-lucrarilor-programate';
 const subscriptionDistricts = ['Bălți', 'Briceni', 'Dondușeni', 'Drochia', 'Edineț', 'Fălești', 'Florești', 'Ocnița', 'Rîșcani', 'Rezina', 'Soroca', 'Sîngerei', 'Ungheni'];
@@ -72,5 +73,21 @@ export default function LocalInfoPage() {
   const slug = pathname.split('/').filter(Boolean).at(-1);
   const page = content[slug];
   if (!page) return <main className="page-main"><div className="container"><p className="empty-state">Nu am găsit această informație.</p><Link to="/servicii" className="button button-primary">Vezi serviciile</Link></div></main>;
+  if (slug === 'intreruperi-manevra') return <ManeuverNoticesPage page={page}/>;
   return <main className="page-main"><div className="container local-info-page"><nav className="breadcrumbs" aria-label="Navigare"><Link to="/">Acasă</Link><i className="fa-solid fa-angle-right"/><Link to="/servicii">Servicii</Link><i className="fa-solid fa-angle-right"/><span>{page.title}</span></nav><header className="local-info-hero"><span className="service-icon"><i className={`fa-solid ${page.icon}`}/></span><span className="eyebrow blue">{page.eyebrow}</span><h1>{page.title}</h1><p>{page.intro}</p></header><div className={`local-info-grid${slug === 'tarife' ? ' tariff-info-grid' : ''}`}>{page.sections.map((section, index) => <article className={`local-info-card${section.title === 'Zona de deservire' ? ' districts-info-card' : ''}${section.rate ? ' tariff-rate-card' : ''}`} key={section.title}><span className="local-info-number">0{index + 1}</span><h2>{section.title}</h2>{section.rate && <strong className="tariff-rate">{section.rate}<small>bani/kWh</small></strong>}<p>{section.text}</p>{section.bullets && <ul>{section.bullets.map(item => <li key={item}>{item}</li>)}</ul>}</article>)}</div>{slug === 'notificari' && <NotificationSubscriptionForm/>}{slug === 'tarife' && <p className="tariff-source">Tarife fără TVA, aprobate de ANRE prin Hotărârea nr. 216 din 25 martie 2026 și în vigoare din 1 aprilie 2026. <a href="https://anre.md/index.php/energie-electrica-3-290" target="_blank" rel="noopener noreferrer">Sursa tarifelor: ANRE <i className="fa-solid fa-arrow-up-right-from-square"/></a></p>}<div className="local-info-action"><div><span className="eyebrow">Continuă pe site</span><h2>Ai nevoie de ajutor?</h2></div><Link className="button button-light" to={page.action.to}>{page.action.label} <i className="fa-solid fa-arrow-right"/></Link></div><p className="data-note">Informațiile de pe această pagină sunt rezumate pentru prototipul RED-Nord și se pot modifica odată cu actualizarea regulilor sau tarifelor.</p></div></main>;
+}
+
+function ManeuverNoticesPage({ page }) {
+  const [districts, setDistricts] = useState([]);
+  const [selectedDistrict, setSelectedDistrict] = useState('');
+  useEffect(() => { getDistricts().then(setDistricts).catch(() => setDistricts([])); }, []);
+
+  return <main id="main-content" className="page-main"><div className="container local-info-page maneuver-page">
+    <nav className="breadcrumbs" aria-label="Navigare"><Link to="/">Acasă</Link><i className="fa-solid fa-angle-right"/><Link to="/servicii">Servicii</Link><i className="fa-solid fa-angle-right"/><span>{page.title}</span></nav>
+    <header className="maneuver-hero"><span className="service-icon"><i className="fa-solid fa-bolt"/></span><span className="eyebrow blue">Informări operative</span><h1>{page.title}</h1><p>Verifică anunțurile temporare de întrerupere și localitățile afectate.</p></header>
+    <section className="maneuver-filter" aria-label="Filtrarea anunțurilor"><label htmlFor="maneuver-district">Filtrare după raion</label><select id="maneuver-district" value={selectedDistrict} onChange={event => setSelectedDistrict(event.target.value)}><option value="">Toate raioanele</option>{districts.map(district => <option key={district.id} value={district.name}>{district.name}</option>)}</select></section>
+    <section className="maneuver-notices" aria-live="polite"><div className="maneuver-empty"><i className="fa-regular fa-calendar-check" aria-hidden="true"/><h2>Nu sunt anunțuri publicate momentan</h2><p>{selectedDistrict ? `Nu sunt anunțuri de manevră pentru raionul ${selectedDistrict}.` : 'Când va fi publicată o întrerupere de manevră, vei găsi aici data, intervalul orar și localitățile afectate.'}</p></div></section>
+    <aside className="maneuver-definition"><span className="eyebrow blue">Ce înseamnă o întrerupere de manevră?</span><p>Este o întrerupere planificată, realizată pentru pregătirea unor lucrări sau restabilirea schemei normale de exploatare. De regulă, astfel de manevre pot avea loc între orele 01:00 și 05:00 și pot dura până la 30 de minute.</p></aside>
+    <div className="local-info-action"><div><span className="eyebrow">Ai nevoie de ajutor?</span><h2>Contactează serviciul de deservire</h2></div><Link className="button button-light" to="/contact">Vezi contactele <i className="fa-solid fa-arrow-right"/></Link></div>
+  </div></main>;
 }
