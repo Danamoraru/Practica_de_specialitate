@@ -35,16 +35,20 @@ export default function AdminOutagesPage() {
   const [outagesLoading, setOutagesLoading] = useState(true);
   const [outagesSaving, setOutagesSaving] = useState(false);
   const [outagesStatus, setOutagesStatus] = useState('');
+  const [maneuvers, setManeuvers] = useState([]);
+  const [maneuversLoading, setManeuversLoading] = useState(true);
+  const [maneuversSaving, setManeuversSaving] = useState(false);
+  const [maneuversStatus, setManeuversStatus] = useState('');
   const [reports, setReports] = useState(null);
   const [forwardedReports, setForwardedReports] = useState({});
   const [reportsMessage, setReportsMessage] = useState('');
   const [reportsLoading, setReportsLoading] = useState(false);
 
   useEffect(() => {
-    Promise.all([fetch('/api/health', { cache: 'no-store' }).then(response => response.json()), fetch('/api/outages/meta', { cache: 'no-store' }).then(response => response.json()), fetch('/api/outage-pdfs', { cache: 'no-store' }).then(response => response.json()), fetch('/api/outages', { cache: 'no-store' }).then(response => response.json())])
-      .then(([health, meta, storedPdfs, outageRows]) => { setApiReady(Boolean(health.ok)); setUploadEnabled(Boolean(health.adminUploadEnabled)); setUpdatedAt(meta.updatedAt || storedPdfs[0]?.uploadedAt || null); setPdfs(storedPdfs); setOutages(outageRows); })
+    Promise.all([fetch('/api/health', { cache: 'no-store' }).then(response => response.json()), fetch('/api/outages/meta', { cache: 'no-store' }).then(response => response.json()), fetch('/api/outage-pdfs', { cache: 'no-store' }).then(response => response.json()), fetch('/api/outages', { cache: 'no-store' }).then(response => response.json()), fetch('/api/maneuvers', { cache: 'no-store' }).then(response => response.json())])
+      .then(([health, meta, storedPdfs, outageRows, maneuverRows]) => { setApiReady(Boolean(health.ok)); setUploadEnabled(Boolean(health.adminUploadEnabled)); setUpdatedAt(meta.updatedAt || storedPdfs[0]?.uploadedAt || null); setPdfs(storedPdfs); setOutages(outageRows); setManeuvers(maneuverRows); })
       .catch(() => { setStatus({ type: 'error', message: 'Backendul nu răspunde. Pornește proiectul cu npm run dev.' }); setOutages([]); })
-      .finally(() => setOutagesLoading(false));
+      .finally(() => { setOutagesLoading(false); setManeuversLoading(false); });
   }, []);
 
   function updateOutage(id, field, value) {
@@ -67,6 +71,28 @@ export default function AdminOutagesPage() {
       setOutagesStatus(`Modificările au fost salvate. Pe site sunt acum ${result.count} lucrări.`);
     } catch (error) { setOutagesStatus(error.message || 'Lista nu a putut fi salvată.'); }
     finally { setOutagesSaving(false); }
+  }
+
+  function updateManeuver(id, field, value) {
+    setManeuvers(current => current.map(item => item.id === id ? { ...item, [field]: value } : item));
+  }
+
+  function addManeuver() {
+    const id = Date.now();
+    setManeuvers(current => [{ id, district: 'Bălți', districtKey: 'Balti', date: new Date().toISOString().slice(0, 10), start: '01:00', end: '05:00', durationMinutes: 30, locality: '', details: '' }, ...current]);
+  }
+
+  async function saveManeuvers() {
+    if (!adminKey) { setManeuversStatus('Introdu cheia de administrare pentru a salva anunțurile.'); return; }
+    setManeuversSaving(true); setManeuversStatus('');
+    try {
+      const response = await fetch('/api/admin/maneuvers', { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminKey}` }, body: JSON.stringify({ maneuvers }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Anunțurile nu au putut fi salvate.');
+      setUpdatedAt(result.updatedAt);
+      setManeuversStatus(`Anunțurile au fost salvate. Pe site sunt acum ${result.count}.`);
+    } catch (error) { setManeuversStatus(error.message || 'Anunțurile nu au putut fi salvate.'); }
+    finally { setManeuversSaving(false); }
   }
 
   function choosePdf(event) {
@@ -118,7 +144,7 @@ export default function AdminOutagesPage() {
 
   return <main id="main-content" className="page-main admin-page"><div className="container">
     <nav className="breadcrumbs" aria-label="Navigare"><Link to="/">Acasă</Link><i className="fa-solid fa-angle-right"/><span>Administrare date</span></nav>
-    <header className="admin-heading"><h1>Panou de administrare</h1><p>Gestionează programul întreruperilor și sesizările trimise de consumatori.</p></header>
+    <header className="admin-heading"><h1>Panou de administrare</h1><p>Gestionează programele de întreruperi, anunțurile de manevră și sesizările consumatorilor.</p></header>
     <section className="admin-status-grid" aria-label="Starea backendului"><div><span>Backend</span><b className={apiReady ? 'admin-online' : 'admin-offline'}>{apiReady ? 'Conectat' : 'Neconectat'}</b></div><div><span>Încărcări protejate</span><b className={uploadEnabled ? 'admin-online' : 'admin-offline'}>{uploadEnabled ? 'Configurate' : 'Necesită cheia din .env'}</b></div><div><span>Ultima actualizare</span><b>{updatedAt ? new Date(updatedAt).toLocaleString('ro-RO') : 'Nu este înregistrată'}</b></div></section>
     <section className="admin-key-access" aria-label="Acces administrativ"><label htmlFor="admin-access-key">Cheia de administrare</label><input id="admin-access-key" type="password" value={adminKey} onChange={event => setAdminKey(event.target.value)} autoComplete="off" placeholder="Introdu cheia configurată în .env"/><small>Caracterele tastate apar mascate. Cheia este folosită pentru toate acțiunile administrative din această pagină.</small></section>
     <section className="admin-upload-card" aria-labelledby="admin-upload-title"><h2 id="admin-upload-title">Încarcă PDF-ul programului</h2><p>Alege filiala și perioada, apoi selectează documentul oficial.</p>
@@ -145,6 +171,20 @@ export default function AdminOutagesPage() {
       </div></details>)}</div> : <p>Nu există lucrări în listă.</p>}
       {outagesStatus && <p className="admin-message admin-message-info" role="status">{outagesStatus}</p>}
       <button className="button button-primary" type="button" onClick={saveOutages} disabled={!apiReady || !uploadEnabled || outagesLoading || outagesSaving}>{outagesSaving ? 'Se salvează…' : 'Salvează modificările'} <i className="fa-solid fa-floppy-disk" aria-hidden="true"/></button>
+    </section>
+    <section className="admin-upload-card admin-maneuvers-editor" aria-labelledby="admin-maneuvers-title"><h2 id="admin-maneuvers-title">Întreruperi de manevră</h2><p>Adaugă anunțuri care vor apărea pe pagina publică. Intervalul anunțat trebuie să fie între 01:00 și 05:00, iar durata estimată nu poate depăși 30 de minute.</p><button className="button button-secondary" type="button" onClick={addManeuver}><i className="fa-solid fa-plus" aria-hidden="true"/> Adaugă anunț</button>
+      {maneuversLoading ? <p>Se încarcă anunțurile…</p> : maneuvers.length ? <div className="admin-outage-editor-list">{maneuvers.map(item => <details className="admin-outage-editor-item" key={item.id}><summary><b>{item.district} · {item.date}</b><span>{item.start}–{item.end}</span></summary><div className="admin-outage-fields">
+        <label>Raion<select value={item.districtKey} onChange={event => { const branch = branches.find(([key]) => key === event.target.value); updateManeuver(item.id, 'districtKey', event.target.value); updateManeuver(item.id, 'district', branch?.[1] || event.target.value); }} required>{branches.map(([key,name]) => <option key={key} value={key}>{name}</option>)}</select></label>
+        <label>Data<input type="date" value={item.date} onChange={event => updateManeuver(item.id, 'date', event.target.value)} required /></label>
+        <label>De la<input type="time" min="01:00" max="04:59" value={item.start} onChange={event => updateManeuver(item.id, 'start', event.target.value)} required /></label>
+        <label>Până la<input type="time" min="01:01" max="05:00" value={item.end} onChange={event => updateManeuver(item.id, 'end', event.target.value)} required /></label>
+        <label>Durata maximă (minute)<input type="number" min="1" max="30" value={item.durationMinutes} onChange={event => updateManeuver(item.id, 'durationMinutes', Number(event.target.value))} required /></label>
+        <label className="admin-outage-field-wide">Localități și străzi afectate<textarea rows="4" value={item.locality} onChange={event => updateManeuver(item.id, 'locality', event.target.value)} placeholder="Scrie localitățile, apoi adresele/străzile" required /></label>
+        <label className="admin-outage-field-wide">Detalii suplimentare<textarea rows="2" value={item.details || ''} onChange={event => updateManeuver(item.id, 'details', event.target.value)} /></label>
+        <button className="admin-outage-delete" type="button" onClick={() => setManeuvers(current => current.filter(row => row.id !== item.id))}><i className="fa-solid fa-trash" aria-hidden="true"/> Șterge anunțul</button>
+      </div></details>)}</div> : <p>Nu există anunțuri de manevră salvate.</p>}
+      {maneuversStatus && <p className="admin-message admin-message-info" role="status">{maneuversStatus}</p>}
+      <button className="button button-primary" type="button" onClick={saveManeuvers} disabled={!apiReady || !uploadEnabled || maneuversLoading || maneuversSaving}>{maneuversSaving ? 'Se salvează…' : 'Salvează anunțurile'} <i className="fa-solid fa-floppy-disk" aria-hidden="true"/></button>
     </section>
     <section className="admin-upload-card admin-reports-section" aria-labelledby="admin-reports-title"><h2 id="admin-reports-title">Sesizări de deranjament</h2><p>Sesizările completate pe pagina Contacte se salvează local în backend.</p><label className="admin-reports-key"><span>Cheia de administrare</span><input type="password" value={adminKey} onChange={event => setAdminKey(event.target.value)} autoComplete="off" placeholder="Introdu cheia din .env" /></label><button type="button" className="button button-secondary" onClick={loadReports} disabled={reportsLoading || !apiReady}>{reportsLoading ? 'Se încarcă…' : 'Încarcă sesizările'} <i className="fa-solid fa-inbox" aria-hidden="true"/></button>{reportsMessage && <p className="admin-message admin-message-info" role="status">{reportsMessage}</p>}{reports?.length > 0 && <div className="admin-report-list">{reports.map(report => <article className="admin-report-item" key={report.id}><header><b>{report.faultType} · {report.district}</b><time dateTime={report.submittedAt}>{new Date(report.submittedAt).toLocaleString('ro-RO')}</time></header><dl><div><dt>Nume</dt><dd>{report.fullName}</dd></div><div><dt>Adresă</dt><dd>{report.address}</dd></div><div><dt>Telefon</dt><dd>{report.phone}</dd></div><div><dt>E-mail</dt><dd>{report.email}</dd></div>{report.contractNumber && <div><dt>Contract</dt><dd>{report.contractNumber}</dd></div>}<div><dt>Detalii</dt><dd>{report.details}</dd></div></dl><footer className="admin-report-actions">{forwardedReports[report.id] ? <p className="admin-forwarded-note" role="status"><i className="fa-solid fa-circle-check" aria-hidden="true"/> Marcată ca transmisă la dispecerat (simulare).</p> : <button className="button button-primary" type="button" onClick={() => setForwardedReports(current => ({ ...current, [report.id]: true }))}><i className="fa-solid fa-paper-plane" aria-hidden="true"/> Transmite la dispecerat</button>}</footer></article>)}</div>}</section>
   </div></main>;

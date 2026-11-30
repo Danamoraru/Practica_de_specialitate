@@ -80,13 +80,20 @@ export default function LocalInfoPage() {
 function ManeuverNoticesPage({ page }) {
   const [districts, setDistricts] = useState([]);
   const [selectedDistrict, setSelectedDistrict] = useState('');
-  useEffect(() => { getDistricts().then(setDistricts).catch(() => setDistricts([])); }, []);
+  const [notices, setNotices] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  useEffect(() => {
+    getDistricts().then(setDistricts).catch(() => setDistricts([]));
+    fetch('/api/maneuvers', { cache: 'no-store' }).then(response => { if (!response.ok) throw new Error(''); return response.json(); }).then(setNotices).catch(() => setLoadError(true)).finally(() => setLoading(false));
+  }, []);
+  const visibleNotices = notices.filter(item => !selectedDistrict || item.district === selectedDistrict).slice().sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
 
   return <main id="main-content" className="page-main"><div className="container local-info-page maneuver-page">
     <nav className="breadcrumbs" aria-label="Navigare"><Link to="/">Acasă</Link><i className="fa-solid fa-angle-right"/><Link to="/servicii">Servicii</Link><i className="fa-solid fa-angle-right"/><span>{page.title}</span></nav>
     <header className="maneuver-hero"><span className="service-icon"><i className="fa-solid fa-bolt"/></span><span className="eyebrow blue">Informări operative</span><h1>{page.title}</h1><p>Verifică anunțurile temporare de întrerupere și localitățile afectate.</p></header>
     <section className="maneuver-filter" aria-label="Filtrarea anunțurilor"><label htmlFor="maneuver-district">Filtrare după raion</label><select id="maneuver-district" value={selectedDistrict} onChange={event => setSelectedDistrict(event.target.value)}><option value="">Toate raioanele</option>{districts.map(district => <option key={district.id} value={district.name}>{district.name}</option>)}</select></section>
-    <section className="maneuver-notices" aria-live="polite"><div className="maneuver-empty"><i className="fa-regular fa-calendar-check" aria-hidden="true"/><h2>Nu sunt anunțuri publicate momentan</h2><p>{selectedDistrict ? `Nu sunt anunțuri de manevră pentru raionul ${selectedDistrict}.` : 'Când va fi publicată o întrerupere de manevră, vei găsi aici data, intervalul orar și localitățile afectate.'}</p></div></section>
+    <section className="maneuver-notices" aria-live="polite">{loading ? <p className="maneuver-empty">Se încarcă anunțurile…</p> : loadError ? <p className="maneuver-empty" role="alert">Anunțurile nu au putut fi încărcate momentan.</p> : visibleNotices.length ? <div className="maneuver-notice-list">{visibleNotices.map(item => <article className="maneuver-notice-card" key={item.id}><header><div><span className="eyebrow blue">{new Date(`${item.date}T00:00:00`).toLocaleDateString('ro-RO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span><h2>{item.district}</h2></div><div className="maneuver-time"><small>Interval posibil</small><b>{item.start}–{item.end}</b><span>durată estimată: până la {item.durationMinutes} min.</span></div></header><h3>Localități și adrese afectate</h3><p className="maneuver-localities">{item.locality}</p>{item.details && <p className="maneuver-details">{item.details}</p>}</article>)}</div> : <div className="maneuver-empty"><i className="fa-regular fa-calendar-check" aria-hidden="true"/><h2>Nu sunt anunțuri publicate momentan</h2><p>{selectedDistrict ? `Nu sunt anunțuri de manevră pentru raionul ${selectedDistrict}.` : 'Când va fi publicată o întrerupere de manevră, vei găsi aici data, intervalul orar și localitățile afectate.'}</p></div>}</section>
     <aside className="maneuver-definition"><span className="eyebrow blue">Ce înseamnă o întrerupere de manevră?</span><p>Este o întrerupere planificată, realizată pentru pregătirea unor lucrări sau restabilirea schemei normale de exploatare. De regulă, astfel de manevre pot avea loc între orele 01:00 și 05:00 și pot dura până la 30 de minute.</p></aside>
     <div className="local-info-action"><div><span className="eyebrow">Ai nevoie de ajutor?</span><h2>Contactează serviciul de deservire</h2></div><Link className="button button-light" to="/contact">Vezi contactele <i className="fa-solid fa-arrow-right"/></Link></div>
   </div></main>;

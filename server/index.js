@@ -11,7 +11,7 @@ const reportsPath = path.join(dataDirectory, 'reports.json');
 const outagePdfsPath = path.join(dataDirectory, 'outage-pdfs.json');
 const outagePdfDirectory = path.join(dataDirectory, 'outage-pdfs');
 const distDirectory = path.join(projectRoot, 'dist');
-const collections = new Set(['outages', 'services', 'news', 'stats', 'districts']);
+const collections = new Set(['outages', 'maneuvers', 'services', 'news', 'stats', 'districts']);
 const mimeTypes = { '.css': 'text/css; charset=utf-8', '.html': 'text/html; charset=utf-8', '.ico': 'image/x-icon', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.webp': 'image/webp' };
 
 function loadEnvironment() {
@@ -143,6 +143,25 @@ function validateOutages(value) {
   return normalized;
 }
 
+function validateManeuvers(value) {
+  const entries = Array.isArray(value) ? value : value?.maneuvers;
+  if (!Array.isArray(entries)) throw Object.assign(new Error('Trimite o listă de anunțuri de manevră.'), { statusCode: 400 });
+  if (entries.length > 1000) throw Object.assign(new Error('Sunt permise cel mult 1000 de anunțuri.'), { statusCode: 400 });
+  return entries.map((item, index) => {
+    for (const field of ['district', 'districtKey', 'date', 'start', 'end', 'locality']) {
+      if (typeof item?.[field] !== 'string' || !item[field].trim()) throw Object.assign(new Error(`Anunțul ${index + 1}: completează câmpul „${field}”.`), { statusCode: 400 });
+    }
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(item.date) ? new Date(`${item.date}T00:00:00Z`) : null;
+    if (!date || Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== item.date) throw Object.assign(new Error(`Anunțul ${index + 1}: data trebuie să fie în formatul YYYY-MM-DD.`), { statusCode: 400 });
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(item.start) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(item.end) || item.start >= item.end) throw Object.assign(new Error(`Anunțul ${index + 1}: verifică intervalul orar.`), { statusCode: 400 });
+    if (item.start < '01:00' || item.end > '05:00') throw Object.assign(new Error(`Anunțul ${index + 1}: întreruperile de manevră sunt programate în intervalul 01:00–05:00.`), { statusCode: 400 });
+    const durationMinutes = Number(item.durationMinutes);
+    if (!Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 30) throw Object.assign(new Error(`Anunțul ${index + 1}: durata maximă este de 30 de minute.`), { statusCode: 400 });
+    if (item.locality.trim().length > 5000) throw Object.assign(new Error(`Anunțul ${index + 1}: lista localităților este prea lungă.`), { statusCode: 400 });
+    return { id: Number.isInteger(Number(item.id)) && Number(item.id) > 0 ? Number(item.id) : Date.now() + index, district: item.district.trim().slice(0, 80), districtKey: item.districtKey.trim().slice(0, 80), date: item.date, start: item.start, end: item.end, durationMinutes, locality: item.locality.trim(), details: typeof item.details === 'string' ? item.details.trim().slice(0, 1000) : '' };
+  });
+}
+
 async function serveBuiltAsset(request, response, pathname) {
   if (request.method !== 'GET' || !existsSync(distDirectory)) return false;
   let requestedPath;
@@ -228,6 +247,16 @@ const server = createServer(async (request, response) => {
       store = { ...store, outages, outagesUpdatedAt: lastOutagesUpdate };
       await saveStore(store);
       return sendJson(response, 200, { ok: true, count: outages.length, updatedAt: lastOutagesUpdate });
+    }
+    if (pathname === '/api/admin/maneuvers' && request.method === 'PUT') {
+      if (!process.env.ADMIN_API_KEY) return sendJson(response, 503, { error: 'Administrarea este dezactivată. Configurează ADMIN_API_KEY în fișierul .env.' });
+      const suppliedKey = (request.headers.authorization || '').replace(/^Bearer\s+/i, '');
+      if (suppliedKey.length !== process.env.ADMIN_API_KEY.length || suppliedKey !== process.env.ADMIN_API_KEY) return sendJson(response, 401, { error: 'Cheia de administrare nu este corectă.' });
+      const maneuvers = validateManeuvers(await readJsonBody(request));
+      const maneuversUpdatedAt = new Date().toISOString();
+      store = { ...store, maneuvers, maneuversUpdatedAt };
+      await saveStore(store);
+      return sendJson(response, 200, { ok: true, count: maneuvers.length, updatedAt: maneuversUpdatedAt });
     }
     if (pathname === '/api/admin/reports' && request.method === 'GET') {
       if (!process.env.ADMIN_API_KEY) return sendJson(response, 503, { error: 'Accesul administrativ este dezactivat. Configurează ADMIN_API_KEY în fișierul .env.' });
