@@ -324,8 +324,8 @@
 @media(max-width:390px){.careers-hero-copy h1{font-size:36px}.careers-hero-copy .button{width:100%}}
 
 /* Visual refresh: a calmer, more editorial RED-Nord interface. */
-:root{--navy:#173b50;--blue:#087f8c;--orange:#e36b43;--muted:#647883;--line:#d8e3e2;--surface:#fff;--page:#f4f6f3;--soft:#eaf1ef;--shadow:0 12px 30px rgba(23,59,80,.08)}
-:root[data-theme=dark]{--navy:#e4f0f1;--blue:#60bdc2;--orange:#f09270;--muted:#a5b7bc;--line:#31464d;--surface:#17272d;--page:#101a1e;--soft:#1d3035;--shadow:0 14px 34px rgba(0,0,0,.24)}
+:root{--navy:#163d70;--blue:#087bd1;--orange:#df704e;--muted:#62758f;--line:#dce5ef;--surface:#fff;--page:#f4f7fb;--soft:#eaf2fa;--shadow:0 12px 30px rgba(22,61,112,.08)}
+:root[data-theme=dark]{--navy:#e4eefb;--blue:#60b5f5;--orange:#f09270;--muted:#a5b7cc;--line:#31445b;--surface:#172536;--page:#101a28;--soft:#1d3047;--shadow:0 14px 34px rgba(0,0,0,.24)}
 .site-header{border-bottom-color:var(--line)}
 .nav-link{border-radius:6px}
 .nav-link:hover,.nav-link.active{background:transparent;color:var(--blue)}
@@ -419,3 +419,4 @@
 @media(max-width:700px){.vacancy-details{grid-template-columns:1fr}.vacancy-card-toggle{padding:17px 15px}.brand img{width:48px;height:43px}.vacancy-modal-backdrop{padding:10px;align-items:end}.vacancy-modal{max-height:94vh;border-radius:16px 16px 10px 10px}.vacancy-modal-header{padding:20px 18px 16px}.vacancy-modal-body{padding:18px}.vacancy-modal-header h2{font-size:21px}.vacancy-form-footer{align-items:stretch;flex-direction:column}.vacancy-form-footer .button{justify-content:center}}
 .outage-archive-top{margin:22px 0}
 @media(max-width:700px){.admin-key-access{grid-template-columns:1fr}.admin-key-access small{grid-column:1}.admin-outage-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.admin-outage-editor-item summary{align-items:flex-start;flex-direction:column}.admin-outage-editor-item summary span{margin-left:0}.admin-outage-field-wide{grid-column:1/-1}}
+.outage-map-legend button[aria-pressed="true"]{border-color:var(--blue);background:var(--soft);box-shadow:0 0 0 1px color-mix(in srgb,var(--blue) 30%,transparent)}.map-legend-dot.has-work{background:#1685d2;box-shadow:0 0 0 3px #1685d233}.official-program-unavailable{align-self:center;margin:0;color:var(--muted);font-size:12px;line-height:1.5}@media(max-width:700px){.official-program-unavailable{grid-column:1/-1}}

@@ -23,7 +23,7 @@ function displayDate(value) {
   return new Intl.DateTimeFormat('ro-RO', { day: 'numeric', month: 'long' }).format(localDate(value));
 }
 
-function OutageMap({ outages, districts, onSelectDistrict }) {
+function OutageMap({ outages, districts, selectedDistrict, onSelectDistrict }) {
   const mapNode = React.useRef(null);
   const mapRef = React.useRef(null);
 
@@ -46,14 +46,16 @@ function OutageMap({ outages, districts, onSelectDistrict }) {
       result[item.districtKey] = (result[item.districtKey] || 0) + 1;
       return result;
     }, {});
-    const markers = districts.filter(district => counts[district.key]).map(district => {
-      const count = counts[district.key];
+    const markers = districts.map(district => {
+      const count = counts[district.key] || 0;
+      const selected = selectedDistrict === district.key;
       const marker = L.circleMarker([district.lat, district.lng], {
-        radius: Math.min(8 + count * 2, 15), color: '#075b9e', weight: 2,
-        fillColor: '#1685d2', fillOpacity: 0.78, keyboard: true,
+        radius: selected ? 11 : count ? Math.min(8 + count * 2, 15) : 6,
+        color: count ? '#075b9e' : '#5b8db8', weight: selected ? 3 : 2,
+        fillColor: count ? '#1685d2' : '#b9d2e7', fillOpacity: count ? 0.88 : 0.72, keyboard: true,
         title: `${district.name}: ${count} ${count === 1 ? 'lucrare' : 'lucrări'}`
       }).addTo(map);
-      marker.bindPopup(`<strong>${district.name}</strong><br>${count} ${count === 1 ? 'lucrare planificată' : 'lucrări planificate'}`);
+      marker.bindPopup(`<strong>${district.name}</strong><br>${count ? `${count} ${count === 1 ? 'lucrare planificată' : 'lucrări planificate'}` : 'Nicio lucrare publicată'}`);
       marker.on('click', () => onSelectDistrict(district.key));
       return marker;
     });
@@ -61,19 +63,17 @@ function OutageMap({ outages, districts, onSelectDistrict }) {
     else if (markers.length === 1) map.setView(markers[0].getLatLng(), 8);
     else map.setView([47.95, 28.05], 7);
     requestAnimationFrame(() => map.invalidateSize());
-  }, [outages, districts, onSelectDistrict]);
+  }, [outages, districts, selectedDistrict, onSelectDistrict]);
 
   const counts = outages.reduce((result, item) => {
     result[item.districtKey] = (result[item.districtKey] || 0) + 1;
     return result;
   }, {});
-  const affected = districts.filter(district => counts[district.key]);
-
   return <section className="outage-map-section" aria-labelledby="outage-map-title">
-    <div className="outage-map-heading"><div><span className="eyebrow blue">Vedere pe hartă</span><h2 id="outage-map-title">Zone cu lucrări planificate</h2><p>Marcajele indică aproximativ centrele raioanelor, nu adresele exacte ale intervențiilor.</p></div></div>
+    <div className="outage-map-heading"><div><span className="eyebrow blue">Vedere pe hartă</span><h2 id="outage-map-title">Raioanele din zona RED-Nord</h2><p>Selectează un raion de pe hartă sau din listă pentru a filtra programul. Marcajele arată centrele aproximative ale raioanelor.</p></div></div>
     <div ref={mapNode} className="outage-map" role="region" aria-label="Hartă interactivă a raioanelor cu lucrări planificate" />
     <ul className="outage-map-legend" aria-label="Zone afectate și numărul lucrărilor">
-      {affected.length ? affected.map(district => <li key={district.key}><button type="button" onClick={() => onSelectDistrict(district.key)} aria-label={`Filtrează lucrările pentru raionul ${district.name}: ${counts[district.key]} ${counts[district.key] === 1 ? 'lucrare' : 'lucrări'}`}><span className="map-legend-dot" aria-hidden="true"/><b>{district.name}</b><span>{counts[district.key]} {counts[district.key] === 1 ? 'lucrare' : 'lucrări'}</span></button></li>) : <li>Nu sunt zone cu lucrări pentru filtrele selectate.</li>}
+      {districts.map(district => { const count = counts[district.key] || 0; return <li key={district.key}><button type="button" onClick={() => onSelectDistrict(district.key)} aria-pressed={selectedDistrict === district.key} aria-label={`Filtrează lucrările pentru raionul ${district.name}: ${count} ${count === 1 ? 'lucrare' : 'lucrări'}`}><span className={`map-legend-dot${count ? ' has-work' : ''}`} aria-hidden="true"/><b>{district.name}</b><span>{count} {count === 1 ? 'lucrare' : 'lucrări'}</span></button></li>; })}
     </ul>
   </section>;
 }
@@ -108,6 +108,7 @@ export default function OutagesPage() {
     setPage(1);
   }, [params, selectedDistrict, setParams]);
   const pdfBranches = [...new Map(outagePdfs.map(pdf => [pdf.districtKey, { key: pdf.districtKey, name: pdf.district }])).values()];
+  const branches = mapDistricts.map(district => ({ key: district.key, name: district.name, hasPdf: pdfBranches.some(branch => branch.key === district.key) }));
   const selectedPdf = outagePdfs.find(pdf => pdf.districtKey === selectedBranch);
 
   return <main id="main-content" className="page-main"><div className="container">
@@ -125,19 +126,19 @@ export default function OutagesPage() {
       </a>
     </section>
 
-    <section className="official-program-download outage-archive outage-archive-top" aria-labelledby="official-program-title"><div className="official-program-copy"><span className="service-icon"><i className="fa-solid fa-file-pdf"/></span><div><span className="eyebrow blue">{selectedPdf ? `Program · ${selectedPdf.period}` : 'Program pe filiale'}</span><h2 id="official-program-title">Programul complet pe filiale</h2><p>Alege filiala pentru a deschide programul oficial în format PDF.</p></div></div><label className="official-program-select"><span>Filiala</span><select value={selectedBranch} onChange={event => setSelectedBranch(event.target.value)} disabled={!pdfBranches.length}><option value="">{pdfBranches.length ? 'Alege filiala' : 'Nu există PDF-uri încărcate'}</option>{pdfBranches.map(branch => <option key={branch.key} value={branch.key}>{branch.name}</option>)}</select></label>{selectedPdf ? <a className="button button-primary official-program-button" href={selectedPdf.url} target="_blank" rel="noopener noreferrer">Deschide programul PDF <i className="fa-solid fa-arrow-up-right-from-square"/></a> : <button className="button button-primary official-program-button" type="button" disabled>Alege filiala pentru a continua</button>}</section>
+    <section className="official-program-download outage-archive outage-archive-top" aria-labelledby="official-program-title"><div className="official-program-copy"><span className="service-icon"><i className="fa-solid fa-file-pdf"/></span><div><span className="eyebrow blue">{selectedPdf ? `Program · ${selectedPdf.period}` : 'Program pe filiale'}</span><h2 id="official-program-title">Programul complet pe filiale</h2><p>Alege filiala pentru a deschide programul oficial în format PDF.</p></div></div><label className="official-program-select"><span>Filiala</span><select value={selectedBranch} onChange={event => setSelectedBranch(event.target.value)}><option value="">Alege filiala</option>{branches.map(branch => <option key={branch.key} value={branch.key}>{branch.name}{branch.hasPdf ? '' : ' · PDF indisponibil'}</option>)}</select></label>{selectedPdf ? <a className="button button-primary official-program-button" href={selectedPdf.url} target="_blank" rel="noopener noreferrer">Deschide programul PDF <i className="fa-solid fa-arrow-up-right-from-square"/></a> : <p className="official-program-unavailable">{selectedBranch ? 'Pentru filiala selectată nu este încărcat un PDF.' : 'Selectează o filială.'}</p>}</section>
 
-    {!loading && !error && <OutageMap outages={results} districts={mapDistricts} onSelectDistrict={selectMapDistrict} />}
+    {!loading && !error && <OutageMap outages={results} districts={mapDistricts} selectedDistrict={selectedDistrict} onSelectDistrict={selectMapDistrict} />}
 
     {loading ? <div className="outage-list" aria-label="Se încarcă întreruperile" aria-busy="true"><div className="skeleton"/><div className="skeleton"/><div className="skeleton"/></div>
       : error ? <div className="inline-error" role="alert">{error}</div>
       : <>
-        <p className="results-count" aria-live="polite" aria-atomic="true">{results.length ? `Afișăm ${Math.min(PAGE_SIZE, results.length - (currentPage - 1) * PAGE_SIZE)} din ${results.length} lucrări · sortate după dată și oră` : 'Nu există lucrări pentru filtrele selectate.'}</p>
+        {results.length > 0 && <p className="results-count" aria-live="polite" aria-atomic="true">Afișăm {Math.min(PAGE_SIZE, results.length - (currentPage - 1) * PAGE_SIZE)} din {results.length} lucrări · sortate după dată și oră</p>}
         {visible.length ? <div className="outage-list">{visible.map(item => { const status = getStatus(item); return <article className="outage-card" key={item.id}>
           <div className="outage-date"><b>{localDate(item.date).getDate()}</b><span>{new Intl.DateTimeFormat('ro-RO', { month: 'short' }).format(localDate(item.date))}</span><small>{new Intl.DateTimeFormat('ro-RO', { weekday: 'short' }).format(localDate(item.date))}</small></div>
           <div className="outage-info"><div className="outage-title-row"><h2>{item.locality}</h2><span className={`status status-${status.key}`}>{status.label}</span></div><div className="outage-detail-row"><span><i className="fa-solid fa-location-dot"/> {item.district}</span>{item.sourceOffice && <span><i className="fa-regular fa-building"/> {item.sourceOffice}</span>}</div><div className="outage-work"><i className="fa-solid fa-screwdriver-wrench"/><span><small>Lucrare planificată</small><b>{item.work}</b></span></div></div>
           <div className="outage-time"><small>Interval programat</small><strong>{item.start}<span>–</span>{item.end}</strong><span className="outage-time-caption">deconectare · reconectare estimată</span></div>
-        </article>; })}</div> : <div className="empty-state"><i className="fa-solid fa-calendar-check"/><p>Nu am găsit lucrări în programul încărcat pentru această selecție.</p><button className="button button-secondary" type="button" onClick={resetFilters}>Vezi toate lucrările</button></div>}
+        </article>; })}</div> : <div className="empty-state"><i className="fa-solid fa-calendar-check"/><p>Nu există întreruperi publicate momentan. Programul se actualizează după încărcarea documentelor oficiale.</p>{(selectedDistrict || selectedMonth) && <button className="button button-secondary" type="button" onClick={resetFilters}>Șterge filtrele</button>}</div>}
         {pageCount > 1 && <nav className="pagination" aria-label="Paginarea lucrărilor"><button type="button" aria-label="Pagina anterioară" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}><i className="fa-solid fa-chevron-left"/></button><span>Pagina {currentPage} din {pageCount}</span><button type="button" aria-label="Pagina următoare" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}><i className="fa-solid fa-chevron-right"/></button></nav>}
       </>}
 
